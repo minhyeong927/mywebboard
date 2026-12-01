@@ -14,7 +14,7 @@ router.route('/reg')
         return res.status(300).send('필수값이 입력되지 않았습니다.');
     }
     // mysql 모듈 불러오기
-    const dbConn = require('../dbconnect');
+    const dbConn = require('../db/dbconnect');
     // 아이디 중복 여부 확인
     try{
         let sql = `select * from user where userid='${userid}'`;
