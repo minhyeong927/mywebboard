@@ -57,7 +57,7 @@ router.route('/login')
     const dbConn = require('../db/dbconnect');
     // 사용자 확인
     try{
-        let sql = `select * from user where userid='${userid}' and passwd= password('${passwd}')`;
+        let sql = `select * from user where userid='${userid}' and password= password('${passwd}')`;
         let [rows] = await dbConn.query(sql);
         if (rows.length == 0) {
             console.error('로그인 오류');
@@ -65,11 +65,25 @@ router.route('/login')
         }
         console.log('사용자 로그인:', userid);
         let name = rows[0].name;
+        // 세션에 인증 정보 저장
+        req.session.userid = userid;
+        req.session.name = name;
         return res.render('login_res', {error: false, name: name});
     } catch (err) {
         console.error('쿼리 실행 오류:', err);
         return res.status(400).send('쿼리 실행 오류');
     }
 });
+
+router.route('/info')
+.get((req, res) => {
+    // 세션에서 인증 정보 얻기
+    let userid = req.session.userid;
+    let name = req.session.name;
+    if (!userid || !name) {
+        return res.status(401).send('로그인이 필요합니다.');
+    }
+    return res.status(200).send(`사용자 정보: ${userid}, ${name}`);
+})
 
 module.exports = router;
