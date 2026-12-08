@@ -27,39 +27,98 @@ router.route('/write')
 
 });
 //글 목록
-router.route('/list/:page') // 선택적 파라메타로 page 받음
-.get(async (req, res)=> {
-    let page = req.params.page || 0; // 페이지 받기
-    // 변수 설정
-    let totalCount = 0; // 전체 글의 수
-    let pageCount = 5; // 페이지 당 글의 수
-    let totalPage = 0; // 전체 페이지 수
-    let offset = 0; // 페이지의 시작 글 위치 
-    // db 연결
-    let dbConn = require('../db/dbconnect');
+router.route('/list{/:page}') // Express 5 선택적 파라미터 문법
+.get(async (req, res) => {
+    let page = parseInt(req.params.page) || 0; // 문자열 → 숫자, 없으면 0
+    let totalCount = 0;  // 전체 글의 수
+    let pageCount = 5;   // 페이지 당 글의 수
+    let totalPage = 0;   // 전체 페이지 수
+    let offset = 0;      // 페이지의 시작 글 위치
+    const dbConn = require('../db/dbconnect');
+
     try {
         // 전체 글의 수 조회
         let sql = 'select count(*) as cnt from board';
         let [results] = await dbConn.query(sql);
-        totalCount = result[0].cnt;
+        totalCount = results[0].cnt;                 // result → results
         totalPage = Math.ceil(totalCount / pageCount);
-        if ( page < 0) page = 0;
-        if ( page >= totalPage) page = totalPage -1;
+        if (page >= totalPage) page = totalPage - 1;
+        if (page < 0) page = 0;                       // 순서 중요: 마지막에 0 보정
         offset = page * pageCount;
     } catch (err) {
         console.error('전체 글수 조회 오류:', err);
-        return res.status(400).send('전체 글수 조회 오류');
+        return res.status(500).send('전체 글수 조회 오류');
     }
-// 글 목록 조회
+
+    // 글 목록 조회
     try {
         let sql = `select idx, userid, title, reg_date, hit from board order by idx desc limit ${offset}, ${pageCount}`;
         let [rows] = await dbConn.query(sql);
-        return res.render('list', {rows: rows, page: page, totalPage: totalPage});
+        return res.render('list', { rows: rows, page: page, totalPage: totalPage });
     } catch (err) {
-        console.error('$ {page} 페이지 글 몰록 조회 오류:', err);
-        return res.status(400).send('게시판 글 목록 조회 오류');
+        console.error(`${page} 페이지 글 목록 조회 오류:`, err);
+        return res.status(500).send('게시판 글 목록 조회 오류');
     }
 });
+//글 보기
+router.route('/view/:idx')
+.get(async (req, res) => {
+    let idx = req.params.idx;
+    // db 연결
+    let dbConn = require('../db/dbconnect');
+    
+    function n12br(str) {
+        if (typeof str !== 'string') return str;
+        return str.replace(/\n/g, '<br>');
+    }
 
+    try {
+        let sql = `select * from board where idx = ${idx}`;
+        let [rows] = await dbConn.query(sql);
+        if( rows.length == 0) return res.status(400).send('글이 존재하지 않습니다.');
+        //줄바꿈처리
+        rows[0].content = n12br(rows[0].content);
+        return res.render('view', { row: rows[0] });
+    } catch (err) {
+        console.error('${idx} 글번호 조회 오류:',err);
+        return res.status(500).send('글 조회 오류');
+    }
+});    
 
+//글 수정
+router.route('/edit/:idx')
+.get(async (req, res) => {
+let idx = req.params.idx;
+    // db 연결
+    let dbConn = require('../db/dbconnect');
+    
+    try {
+        let sql = `select * from board where idx = ${idx}`;
+        let [rows] = await dbConn.query(sql);
+        if( rows.length == 0) return res.status(400).send('글이 존재하지 않습니다.');
+        return res.render('edit', { row: rows[0] });
+    } catch (err) {
+        console.error('${idx} 글번호 조회 오류:',err);
+        return res.status(500).send('글 조회 오류');
+    }
+})
+.post(async (req, res) => {
+    // 글번호 파라메타
+    let idx = req.params.idx;
+    const {userid, title, content} = req.body;
+    if ( !userid || !title || !content) {
+        return res.status(300).send('필수값이 입력되지 않았습니다.');
+    }
+    // mysql 모듈 불러오기
+    const dbConn = require('../db/dbconnect');
+    // 글 수정
+    try{
+    let sql = `update board set title = '${title}', content = '${content}' where idx = ${idx}`;
+    let [results] = await dbConn.query(sql);
+        return res.render('edit_res', {error: false});
+    } catch (err) {
+        console.error('업데이트 쿼리 실행 오류:', err);
+        return res.render('edit_res', {error: true});
+    }
+});
 module.exports = router;
