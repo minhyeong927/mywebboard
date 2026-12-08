@@ -16,8 +16,8 @@ router.route('/write')
     const dbConn = require('../db/dbconnect');
     // 글 등록
     try{
-        let sql = `insert into board values('${userid}', '${title}', '${content}',0,now(),'')`;
-        let [results] = await dbConn.query(sql);
+    let sql = `insert into board (userid, title, content, hit, reg_date, reg_ip) values('${userid}', '${title}', '${content}', 0, now(), '')`;
+    let [results] = await dbConn.query(sql);
         console.log('글 등록 성공:', results);
         return res.render('write_res', {error: false});
     } catch (err) {
@@ -26,4 +26,40 @@ router.route('/write')
     }
 
 });
+//글 목록
+router.route('/list/:page') // 선택적 파라메타로 page 받음
+.get(async (req, res)=> {
+    let page = req.params.page || 0; // 페이지 받기
+    // 변수 설정
+    let totalCount = 0; // 전체 글의 수
+    let pageCount = 5; // 페이지 당 글의 수
+    let totalPage = 0; // 전체 페이지 수
+    let offset = 0; // 페이지의 시작 글 위치 
+    // db 연결
+    let dbConn = require('../db/dbconnect');
+    try {
+        // 전체 글의 수 조회
+        let sql = 'select count(*) as cnt from board';
+        let [results] = await dbConn.query(sql);
+        totalCount = result[0].cnt;
+        totalPage = Math.ceil(totalCount / pageCount);
+        if ( page < 0) page = 0;
+        if ( page >= totalPage) page = totalPage -1;
+        offset = page * pageCount;
+    } catch (err) {
+        console.error('전체 글수 조회 오류:', err);
+        return res.status(400).send('전체 글수 조회 오류');
+    }
+// 글 목록 조회
+    try {
+        let sql = `select idx, userid, title, reg_date, hit from board order by idx desc limit ${offset}, ${pageCount}`;
+        let [rows] = await dbConn.query(sql);
+        return res.render('list', {rows: rows, page: page, totalPage: totalPage});
+    } catch (err) {
+        console.error('$ {page} 페이지 글 몰록 조회 오류:', err);
+        return res.status(400).send('게시판 글 목록 조회 오류');
+    }
+});
+
+
 module.exports = router;
