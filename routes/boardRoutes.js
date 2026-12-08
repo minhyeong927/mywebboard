@@ -121,4 +121,25 @@ let idx = req.params.idx;
         return res.render('edit_res', {error: true});
     }
 });
+//글 삭제
+router.route('/del/:idx')
+.get((req, res) => {
+    let idx = req.params.idx;
+    return res.render('del');
+})
+.post(async (req, res) => {
+    // 글번호 파라메타
+    let idx = req.params.idx;
+// mysql 모듈 불러오기
+    const dbConn = require('../db/dbconnect');
+    // 글 삭제
+    try{
+    let sql = `delete from board where idx = ${idx}`;
+    let [results] = await dbConn.query(sql);
+        return res.render('del_res', {error: false});
+    } catch (err) {
+        console.error('업데이트 쿼리 실행 오류:', err);
+        return res.render('del_res', {error: true});
+    }
+});
 module.exports = router;
